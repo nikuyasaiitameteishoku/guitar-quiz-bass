@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ベース指板テスト Ver 0.901</title>
+<style>
+  body { font-family: sans-serif; text-align: center; padding: 15px; background: #f4f4f9; color: #333; }
+  .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 480px; margin: 0 auto; }
+  .title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  .version-badge { font-size: 0.8rem; color: #666; background: #f0f0f5; padding: 3px 8px; border-radius: 6px; font-weight: bold; }
+  input[type="number"] { font-size: 1.2rem; width: 60px; padding: 5px; text-align: center; }
+  button { font-size: 1.1rem; padding: 12px 24px; margin-top: 15px; border: none; border-radius: 8px; background: #007aff; color: white; cursor: pointer; width: 100%; }
+  #question-area { display: none; margin-top: 15px; }
+  .header-info { display: flex; justify-content: space-between; font-size: 0.95rem; color: #555; font-weight: bold; }
+  .question-text { font-size: 2.3rem; font-weight: bold; color: #007aff; margin: 15px 0; }
+  .status { font-size: 1.1rem; font-weight: bold; color: #333; min-height: 28px; }
+  .detected { font-size: 0.9rem; color: #666; margin-top: 8px; }
+  
+  .meter-wrap { position: relative; width: 100%; height: 18px; background: #e0e0e0; border-radius: 9px; margin-top: 12px; overflow: hidden; }
+  .meter-bar { width: 0%; height: 100%; background: #34c759; transition: width 0.04s; }
+  .threshold-line { position: absolute; top: 0; bottom: 0; width: 3px; background: #ff3b30; z-index: 2; }
+  
+  .slider-box { margin-top: 12px; padding: 10px 12px; background: #f9f9fb; border-radius: 8px; font-size: 0.85rem; text-align: left; }
+  .slider-box input[type="range"] { width: 100%; margin-top: 6px; }
+
+  #result-area { display: none; margin-top: 15px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85rem; }
+  th, td { border: 1px solid #ddd; padding: 6px 4px; text-align: center; }
+  th { background: #f0f0f5; }
+  .ok { color: #34c759; font-weight: bold; }
+  .ng { color: #ff3b30; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="title-row">
+    <h1>🎸 ベース指板テスト</h1>
+    <span class="version-badge">Ver 0.901</span>
+  </div>
+
+  <!-- スタート画面 -->
+  <div id="setup-area">
+    <p>問題数: <input type="number" id="total-questions" value="5" min="1" max="50"> 問</p>
+
+    <div class="slider-box">
+      <div style="display:flex; justify-content:space-between; font-weight:bold;">
+        <span>制限時間（1問あたり）</span>
+        <span id="time-limit-text" style="color:#007aff;">10 秒</span>
+      </div>
+      <input type="range" id="time-limit-slider" min="3" max="20" step="1" value="10">
+    </div>
+
+    <button id="start-btn">スタート（入力許可）</button>
+    <p style="font-size: 0.8rem; color: #666; margin-top: 15px; line-height: 1.5;">
+      ※調整したブースト倍率・反応ラインは端末ごとに自動保存されます。<br>
+      ※音名が合っていればオクターブ違い（0Fと12Fなど）も正解になります。
+    </p>
+  </div>
+
+  <!-- 出題画面 -->
+  <div id="question-area">
+    <div class="header-info">
+      <span id="progress">第 1 / 5 問</span>
+      <span id="timer-display" style="color: #ff9500;">残り 10.0 秒</span>
+    </div>
+    <div class="question-text" id="question-display">4弦 E</div>
+    <div class="status" id="status-text">出題中...</div>
+    
+    <div class="meter-wrap">
+      <div class="meter-bar" id="volume-bar"></div>
+      <div class="threshold-line" id="threshold-marker" style="left: 10%;"></div>
+    </div>
+    <div class="detected" id="detected-note">検知音: --</div>
+
+    <div class="slider-box">
+      <div style="display:flex; justify-content:space-between; font-weight:bold;">
+        <span>入力ブースト（音の増幅・自動保存）</span>
+        <span id="gain-val-text" style="color:#007aff;">1.5 倍</span>
+      </div>
+      <input type="range" id="gain-slider" min="0.5" max="15.0" step="0.5" value="1.5">
+      <div style="color:#777; font-size:0.75rem; margin-top:2px;">※ライン入力目安: iPad=1.0倍 / iPhone=2.0倍</div>
+    </div>
+
+    <div class="slider-box">
+      <div style="display:flex; justify-content:space-between; font-weight:bold;">
+        <span>反応ライン（赤線を超えると判定・自動保存）</span>
+        <span id="thresh-val-text">0.005</span>
+      </div>
+      <input type="range" id="thresh-slider" min="0.001" max="0.050" step="0.001" value="0.005">
+      <div style="color:#777; font-size:0.75rem; margin-top:2px;">※ライン入力目安: iPad=0.003 / iPhone=0.005</div>
+    </div>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="result-area">
+    <h2>テスト終了！</h2>
+    <p id="score-text" style="font-size: 1.4rem; font-weight: bold; margin: 10px 0;"></p>
+    <table>
+      <thead>
+        <tr>
+          <th>問</th>
+          <th>出題</th>
+          <th>正解音名</th>
+          <th>あなたの音</th>
+          <th>判定</th>
+        </tr>
+      </thead>
+      <tbody id="history-body"></tbody>
+    </table>
+    <button id="restart-btn">もう一度挑戦する</button>
+  </div>
+</div>
+
+<script>
+// 4弦ベース標準チューニング (E1=28, A1=33, D2=38, G2=43)
+const strings = [
+  { name: "4弦", openMidi: 28 },
+  { name: "3弦", openMidi: 33 },
+  { name: "2弦", openMidi: 38 },
+  { name: "1弦", openMidi: 43 }
+];
+
+const sharpNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const flatNames  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+
+const sharpSpeechNames = ["シー", "シーシャープ", "ディー", "ディーシャープ", "イー", "エフ", "エフシャープ", "ジー", "ジーシャープ", "エー", "エーシャープ", "ビー"];
+const flatSpeechNames  = ["シー", "ディーフラット", "ディー", "イーフラット", "イー", "エフ", "ジーフラット", "ジー", "エーフラット", "エー", "ビーフラット", "ビー"];
+
+// 設定保存用キー（ギター版と独立）
+const STORAGE_KEYS = {
+  questions: 'bass_quiz_questions',
+  timeLimit: 'bass_quiz_time_limit',
+  boost: 'bass_quiz_boost',
+  threshold: 'bass_quiz_threshold'
+};
+
+let totalQuestions = 5;
+let questionTimeLimit = 10;
+let currentQuestion = 0;
+let score = 0;
+let targetMidi = 0;
+let targetNoteClass = 0;
+let targetNoteLabel = "";
+let currentDisplayStr = "";
+let isListening = false;
+
+let listenTimer = null;
+let countdownInterval = null;
+let timeLeft = 10.0;
+let historyList = [];
+
+let audioCtx, analyser, micStream, gainNode;
+let stableCount = 0;
+let lastDetectedMidi = -1;
+let rmsThreshold = 0.005;
+let micBoost = 1.5;
+
+const setupArea = document.getElementById('setup-area');
+const questionArea = document.getElementById('question-area');
+const resultArea = document.getElementById('result-area');
+const statusText = document.getElementById('status-text');
+const detectedText = document.getElementById('detected-note');
+const volumeBar = document.getElementById('volume-bar');
+const timerDisplay = document.getElementById('timer-display');
+
+const totalQuestionsInput = document.getElementById('total-questions');
+const timeLimitSlider = document.getElementById('time-limit-slider');
+const timeLimitText = document.getElementById('time-limit-text');
+const gainSlider = document.getElementById('gain-slider');
+const gainValText = document.getElementById('gain-val-text');
+const threshSlider = document.getElementById('thresh-slider');
+const threshMarker = document.getElementById('threshold-marker');
+const threshValText = document.getElementById('thresh-val-text');
+
+function loadSavedSettings() {
+  try {
+    const savedQ = localStorage.getItem(STORAGE_KEYS.questions);
+    const savedTime = localStorage.getItem(STORAGE_KEYS.timeLimit);
+    const savedBoost = localStorage.getItem(STORAGE_KEYS.boost);
+    const savedThresh = localStorage.getItem(STORAGE_KEYS.threshold);
+
+    if (savedQ !== null) totalQuestionsInput.value = savedQ;
+    if (savedTime !== null) {
+      questionTimeLimit = parseInt(savedTime, 10);
+      timeLimitSlider.value = questionTimeLimit;
+      timeLimitText.textContent = `${questionTimeLimit} 秒`;
+    }
+    if (savedBoost !== null) {
+      micBoost = parseFloat(savedBoost);
+      gainSlider.value = micBoost;
+      gainValText.textContent = `${micBoost.toFixed(1)} 倍`;
+    }
+    if (savedThresh !== null) {
+      rmsThreshold = parseFloat(savedThresh);
+      threshSlider.value = rmsThreshold;
+    }
+  } catch (e) {}
+  updateThresholdUI();
+}
+
+function saveSetting(key, val) {
+  try {
+    localStorage.setItem(key, val);
+  } catch (e) {}
+}
+
+totalQuestionsInput.addEventListener('change', () => {
+  saveSetting(STORAGE_KEYS.questions, totalQuestionsInput.value);
+});
+
+timeLimitSlider.addEventListener('input', () => {
+  questionTimeLimit = parseInt(timeLimitSlider.value, 10);
+  timeLimitText.textContent = `${questionTimeLimit} 秒`;
+  saveSetting(STORAGE_KEYS.timeLimit, questionTimeLimit);
+});
+
+gainSlider.addEventListener('input', () => {
+  micBoost = parseFloat(gainSlider.value);
+  gainValText.textContent = `${micBoost.toFixed(1)} 倍`;
+  if (gainNode) {
+    gainNode.gain.value = micBoost;
+  }
+  saveSetting(STORAGE_KEYS.boost, micBoost);
+});
+
+function updateThresholdUI() {
+  rmsThreshold = parseFloat(threshSlider.value);
+  threshValText.textContent = rmsThreshold.toFixed(3);
+  const markerPercent = Math.min(100, Math.round(rmsThreshold * 2000));
+  threshMarker.style.left = markerPercent + "%";
+}
+
+threshSlider.addEventListener('input', () => {
+  updateThresholdUI();
+  saveSetting(STORAGE_KEYS.threshold, rmsThreshold);
+});
+
+loadSavedSettings();
+
+function midiToFullName(midi) {
+  if (midi < 0) return "時間切れ(無音)";
+  return sharpNames[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function speakText(text, onFinished) {
+  try {
+    window.speechSynthesis.cancel();
+    const uttr = new SpeechSynthesisUtterance(text);
+    uttr.lang = "ja-JP";
+    uttr.volume = 1.0;
+    uttr.rate = 1.05;
+
+    const voices = window.speechSynthesis.getVoices();
+    const jaVoice = voices.find(v => v.lang.includes('ja'));
+    if (jaVoice) uttr.voice = jaVoice;
+
+    uttr.onend = () => {
+      if (onFinished) setTimeout(onFinished, 200);
+    };
+    uttr.onerror = () => {
+      if (onFinished) onFinished();
+    };
+    window.speechSynthesis.speak(uttr);
+  } catch (e) {
+    if (onFinished) onFinished();
+  }
+}
+
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.getVoices();
+}
+
+document.getElementById('start-btn').addEventListener('click', async () => {
+  totalQuestions = parseInt(totalQuestionsInput.value, 10) || 5;
+  questionTimeLimit = parseInt(timeLimitSlider.value, 10) || 10;
+  saveSetting(STORAGE_KEYS.questions, totalQuestions);
+  currentQuestion = 0;
+  score = 0;
+  historyList = [];
+
+  try {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+      const source = audioCtx.createMediaStreamSource(micStream);
+      
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = micBoost;
+
+      analyser = audioCtx.createAnalyser();
+      // ベースの低音(E1=41.2Hz)を安定検知するためバッファサイズを8192に設定
+      analyser.fftSize = 8192;
+
+      source.connect(gainNode);
+      gainNode.connect(analyser);
+    }
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    setupArea.style.display = 'none';
+    resultArea.style.display = 'none';
+    questionArea.style.display = 'block';
+
+    setTimeout(() => {
+      presentQuestion(generateQuestionData());
+      detectPitchLoop();
+    }, 250);
+  } catch (err) {
+    alert("オーディオ入力の起動に失敗しました。\nエラー: " + err);
+  }
+});
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+  resultArea.style.display = 'none';
+  setupArea.style.display = 'block';
+});
+
+function stopTimers() {
+  if (listenTimer) clearTimeout(listenTimer);
+  if (countdownInterval) clearInterval(countdownInterval);
+}
+
+function startListening() {
+  stopTimers();
+  statusText.textContent = "ベースを弾いてください 🎵";
+  statusText.style.color = "#007aff";
+  isListening = true;
+
+  timeLeft = questionTimeLimit;
+  timerDisplay.textContent = `残り ${timeLeft.toFixed(1)} 秒`;
+  countdownInterval = setInterval(() => {
+    timeLeft -= 0.1;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      timerDisplay.textContent = "残り 0.0 秒";
+      handleTimeout();
+    } else {
+      timerDisplay.textContent = `残り ${timeLeft.toFixed(1)} 秒`;
+    }
+  }, 100);
+}
+
+function handleTimeout() {
+  if (!isListening) return;
+  isListening = false;
+  stopTimers();
+
+  statusText.textContent = `⏰ 時間切れ... 正解は ${targetNoteLabel}`;
+  statusText.style.color = "#ff3b30";
+  playSound(false);
+
+  historyList.push({
+    num: currentQuestion,
+    question: currentDisplayStr,
+    expected: targetNoteLabel,
+    actual: "時間切れ",
+    isCorrect: false
+  });
+
+  setTimeout(nextQuestion, 1500);
+}
+
+function generateQuestionData() {
+  const s = strings[Math.floor(Math.random() * strings.length)];
+  const fret = Math.floor(Math.random() * 13);
+  const midi = s.openMidi + fret;
+  const noteIndex = midi % 12;
+
+  const useFlat = Math.random() < 0.5;
+  const label = useFlat ? flatNames[noteIndex] : sharpNames[noteIndex];
+  const speech = useFlat ? flatSpeechNames[noteIndex] : sharpSpeechNames[noteIndex];
+
+  return {
+    midi: midi,
+    noteClass: noteIndex,
+    noteLabel: label,
+    displayStr: `${s.name} ${label}`,
+    speechStr: `${s.name}、${speech}`
+  };
+}
+
+function presentQuestion(qData) {
+  currentQuestion++;
+  isListening = false;
+  stableCount = 0;
+  lastDetectedMidi = -1;
+  stopTimers();
+
+  targetMidi = qData.midi;
+  targetNoteClass = qData.noteClass;
+  targetNoteLabel = qData.noteLabel;
+  currentDisplayStr = qData.displayStr;
+
+  document.getElementById('progress').textContent = `第 ${currentQuestion} / ${totalQuestions} 問`;
+  document.getElementById('question-display').textContent = currentDisplayStr;
+  timerDisplay.textContent = `残り ${questionTimeLimit.toFixed(1)} 秒`;
+  statusText.textContent = "出題中...";
+  statusText.style.color = "#666";
+  detectedText.textContent = "検知音: --";
+
+  speakText(qData.speechStr, startListening);
+  listenTimer = setTimeout(startListening, 2000);
+}
+
+function nextQuestion() {
+  if (currentQuestion >= totalQuestions) {
+    finishQuiz();
+    return;
+  }
+  presentQuestion(generateQuestionData());
+}
+
+function playSound(isCorrect) {
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (isCorrect) {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(987.77, now);
+    osc.frequency.setValueAtTime(783.99, now + 0.15);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  } else {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+}
+
+function finishQuiz() {
+  isListening = false;
+  stopTimers();
+  volumeBar.style.width = "0%";
+  questionArea.style.display = 'none';
+  resultArea.style.display = 'block';
+  document.getElementById('score-text').textContent = `${totalQuestions} 問中 ${score} 問正解！`;
+
+  const tbody = document.getElementById('history-body');
+  tbody.innerHTML = "";
+  historyList.forEach(item => {
+    const tr = document.createElement('tr');
+    const mark = item.isCorrect ? '<span class="ok">⭕ 正解</span>' : '<span class="ng">❌ 不正解</span>';
+    tr.innerHTML = `
+      <td>${item.num}</td>
+      <td>${item.question}</td>
+      <td>${item.expected}</td>
+      <td>${item.actual}</td>
+      <td>${mark}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function detectPitchLoop() {
+  requestAnimationFrame(detectPitchLoop);
+  if (!analyser) return;
+
+  const bufferLength = analyser.fftSize;
+  const buffer = new Float32Array(bufferLength);
+  analyser.getFloatTimeDomainData(buffer);
+
+  let rms = 0;
+  for (let i = 0; i < bufferLength; i++) rms += buffer[i] * buffer[i];
+  rms = Math.sqrt(rms / bufferLength);
+  const barPercent = Math.min(100, Math.round(rms * 2000));
+  volumeBar.style.width = barPercent + "%";
+
+  if (!isListening) return;
+
+  const freq = autoCorrelate(buffer, audioCtx.sampleRate, rms);
+  if (freq !== -1) {
+    const midi = Math.round(12 * (Math.log(freq / 440) / Math.log(2)) + 69);
+    const detectedNoteClass = midi % 12;
+    const detectedFullName = midiToFullName(midi);
+    detectedText.textContent = `検知音: ${detectedFullName} (${Math.round(freq)}Hz)`;
+
+    if (midi === lastDetectedMidi) {
+      stableCount++;
+      if (stableCount >= 3) {
+        isListening = false;
+        stopTimers();
+
+        const isCorrect = (detectedNoteClass === targetNoteClass);
+
+        if (isCorrect) {
+          score++;
+          statusText.textContent = `⭕ 正解！（${detectedFullName}）`;
+          statusText.style.color = "#34c759";
+          playSound(true);
+        } else {
+          statusText.textContent = `❌ 不正解（入力: ${detectedFullName} / 正解: ${targetNoteLabel}）`;
+          statusText.style.color = "#ff3b30";
+          playSound(false);
+        }
+
+        historyList.push({
+          num: currentQuestion,
+          question: currentDisplayStr,
+          expected: targetNoteLabel,
+          actual: detectedFullName,
+          isCorrect: isCorrect
+        });
+
+        setTimeout(nextQuestion, 1500);
+      }
+    } else {
+      lastDetectedMidi = midi;
+      stableCount = 1;
+    }
+  }
+}
+
+function autoCorrelate(buf, sampleRate, rms) {
+  if (rms < rmsThreshold) return -1;
+
+  let SIZE = buf.length;
+  let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+  for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+  for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+
+  buf = buf.slice(r1, r2);
+  SIZE = buf.length;
+  if (SIZE < 10) return -1;
+
+  let c = new Array(SIZE).fill(0);
+  for (let i = 0; i < SIZE; i++) {
+    for (let j = 0; j < SIZE - i; j++) {
+      c[i] = c[i] + buf[j] * buf[j + i];
+    }
+  }
+
+  let d = 0;
+  while (c[d] > c[d + 1]) d++;
+
+  let maxval = -1, maxpos = -1;
+  for (let i = d; i < SIZE; i++) {
+    if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+  }
+
+  if (c[0] === 0 || (maxval / c[0]) < 0.35) return -1;
+
+  const freq = sampleRate / maxpos;
+  // ベース用周波数レンジ（4弦開放E1=41.2Hz〜ハイフレット倍音まで対応）
+  if (freq < 35 || freq > 1000) return -1;
+
+  return freq;
+}
+</script>
+</body>
+</html>
